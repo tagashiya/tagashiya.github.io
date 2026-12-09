@@ -194,6 +194,8 @@
     display:block;
     margin-bottom:4px;
   }
+  /* nameBreaks で区切ったまとまり：まとまりの途中では改行しない */
+  .name-seg{display:inline-block;}
   .card .meta .count{
     font-size:11px;
     letter-spacing:.1em;
@@ -470,9 +472,13 @@ const LOCATIONS = [
   { id:'hayashizaki',  name:'林崎松江海岸',       area:'兵庫県明石市',   category:'coast' },
   { id:'byobugaura',   name:'屏風ヶ浦海岸',       area:'兵庫県明石市',   category:'coast' },
   { id:'takedao',      name:'武田尾／武庫川渓谷', area:'兵庫県西宮市',   category:'river' },
+  { id:'kaizuka',      name:'貝塚市立ドローン・クリケットフィールド周辺', area:'大阪府貝塚市', category:'urban',
+    nameBreaks:['貝塚市立', 'ドローン・', 'クリケット', 'フィールド周辺'] },
 ];
+// nameBreaks（任意）：カードと詳細タイトルで、この区切りの間でだけ改行させる。
+// つなげると name と完全に一致すること（一致しない場合は無視して name をそのまま表示）。
 
-const CATEGORY_LABELS = { coast:'海岸', dam:'ダム', river:'河川' };
+const CATEGORY_LABELS = { coast:'海岸', dam:'ダム', river:'河川', urban:'市街地' };
 
 // caption: 空なら非表示。特定の写真だけキャプションを付けたい場合はここに一言を入れる。
 const PHOTOS = {
@@ -539,6 +545,19 @@ const PHOTOS = {
     { file:'takedao-09.jpg', caption:'' },
     { file:'takedao-10.jpg', caption:'' },
   ],
+  kaizuka: [
+    { file:'kaizuka-01.jpg', caption:'' },
+    { file:'kaizuka-02.jpg', caption:'' },
+    { file:'kaizuka-03.jpg', caption:'' },
+    { file:'kaizuka-04.jpg', caption:'' },
+    { file:'kaizuka-05.jpg', caption:'' },
+    { file:'kaizuka-06.jpg', caption:'' },
+    { file:'kaizuka-07.jpg', caption:'' },
+    { file:'kaizuka-08.jpg', caption:'' },
+    { file:'kaizuka-09.jpg', caption:'' },
+    { file:'kaizuka-10.jpg', caption:'' },
+    { file:'kaizuka-11.jpg', caption:'' },
+  ],
 };
 
 // 360°パノラマ。一覧では thumb だけを読み込み、file はビューアを開いたときに読み込む。
@@ -594,13 +613,33 @@ const detailTitle = document.getElementById('detailTitle');
 const detailSub = document.getElementById('detailSub');
 const thumbGrid = document.getElementById('thumbGrid');
 
+// 表示用の名前。nameBreaks があれば区切りごとに .name-seg で包み、区切りの間でだけ改行させる。
+function nameSegments(loc){
+  const parts = loc.nameBreaks;
+  return (parts && parts.join('') === loc.name) ? parts : null;
+}
+function locationNameHtml(loc){
+  const parts = nameSegments(loc);
+  return parts ? parts.map(p => `<span class="name-seg">${p}</span>`).join('') : loc.name;
+}
+function setLocationNameText(el, loc){
+  const parts = nameSegments(loc);
+  if (!parts){ el.textContent = loc.name; return; }
+  el.replaceChildren(...parts.map(p => {
+    const s = document.createElement('span');
+    s.className = 'name-seg';
+    s.textContent = p;
+    return s;
+  }));
+}
+
 function renderLocationGrid(){
   gridLocation.innerHTML = LOCATIONS.map(loc => `
     <button class="card" data-type="location" data-id="${loc.id}">
       <img src="${photoUrl(loc.id, PHOTOS[loc.id][0].file)}" alt="${loc.name}" loading="lazy">
       <span class="tag">${loc.area}</span>
       <span class="meta">
-        <span class="name">${loc.name}</span>
+        <span class="name">${locationNameHtml(loc)}</span>
         <span class="count">${locationItemCount(loc.id)}枚</span>
       </span>
     </button>
@@ -659,7 +698,8 @@ function openDetail(type, id, opts){
   currentPhotos = photos;
   currentPanos = panos;
   detailEyebrow.textContent = eyebrow;
-  detailTitle.textContent = title;
+  if (type === 'location') setLocationNameText(detailTitle, LOCATIONS.find(l => l.id === id));
+  else detailTitle.textContent = title;
   detailSub.textContent = sub;
   renderThumbs(photos, panos);
 
